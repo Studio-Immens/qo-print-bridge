@@ -186,14 +186,11 @@ function printNetwork(buffer, host, port) {
 /**
  * Stampa su una stampante USB o locale.
  *
- * - Linux/macOS: si scrive direttamente sul device (es. /dev/usb/lp0) oppure
- *   si passa da CUPS con `lp -d <coda>`. Il device e' la via piu' affidabile
- *   per una termica ESC/POS.
- * - Windows: si usa `COPY /B file \\\\?\\USB...` non e' praticabile; si scrive
- *   il file temporaneo e lo si invia con `print` oppure si usa PowerShell con
- *   la porta stampante. Per le USB Windows la via pulita e' una coda "RAW"
- *   oppure il dialogo di stampa del browser: qui proviamo CUPS/device e,
- *   come ultima risorsa, il comando configurato dall'utente.
+ * - Windows: spooler Win32 in modalita' RAW tramite `raw-print.ps1`
+ *   (le termiche vogliono i byte grezzi, non il testo del driver).
+ * - Linux/macOS: scrittura diretta sul device (es. /dev/usb/lp0), che per una
+ *   termica ESC/POS e' la via piu' affidabile, oppure CUPS con `lp -d <coda>`.
+ * - Entrambi: comando personalizzato, se configurato in `~/.qo-print-bridge.json`.
  */
 function printLocal(buffer, printerConfig) {
     const { spawnSync } = require('node:child_process');
@@ -218,9 +215,28 @@ function printLocal(buffer, printerConfig) {
         }
 
         const script = path.join(__dirname, 'raw-print.ps1');
+        if (!fs.existsSync(script)) {
+            try {
+                fs.unlinkSync(tmp);
+            } catch (err) {
+                /* ignore */
+            }
+            return Promise.reject(new Error('Script raw-print.ps1 mancante accanto al ponte'));
+        }
+
         const result = spawnSync(
             'powershell',
-            ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-PrinterName', target, '-FilePath', tmp],
+            [
+                '-NoProfile',
+                '-ExecutionPolicy',
+                'Bypass',
+                '-File',
+                script,
+                '-PrinterName',
+                target,
+                '-FilePath',
+                tmp,
+            ],
             { timeout: 30000 }
         );
         try {

@@ -1,6 +1,6 @@
 {
   "name": "qo-print-bridge",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Collega le stampanti termiche del locale al gestionale Studio Immens Quick Order. Windows, Linux e Raspberry.",
   "main": "bin/qo-print-bridge.js",
   "bin": {

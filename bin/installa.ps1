@@ -19,7 +19,7 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 
-$VERSIONE = '1.1.0'
+$VERSIONE = '1.1.1'
 $SOURCE   = Split-Path -Parent $PSScriptRoot
 $TARGET   = Join-Path $env:LOCALAPPDATA 'QOPrintBridge'
 $NODE_DIR = Join-Path $TARGET 'node'

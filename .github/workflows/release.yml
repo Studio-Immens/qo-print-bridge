@@ -33,15 +33,15 @@ jobs:
 
       # Il pacchetto Windows include Node.js portable (solo node.exe): il
       # cliente non deve installare nulla, ne' avere permessi amministratore.
-      # Lo ZIP passa da ~20 KB a ~40 MB. I moduli core (http, https, net, fs)
-      # sono compilati dentro node.exe: node_modules non serve e non va incluso.
+      # I moduli core (http, https, net, fs) sono compilati dentro node.exe.
       - name: Pacchetto Windows (con Node incluso)
         run: |
           set -euo pipefail
           V="${{ steps.ver.outputs.version }}"
+          PKG="dist/win/qo-print-bridge"
 
-          mkdir -p dist/qo-print-bridge
-          cp -r bin package.json README.md LICENSE installa-windows.bat docs dist/qo-print-bridge/
+          mkdir -p "$PKG"
+          cp -r bin package.json README.md LICENSE installa-windows.bat docs "$PKG/"
 
           # Versione LTS corrente, presa dall'indice ufficiale (non da un
           # major fisso: latest-v20.x non esiste piu').
@@ -52,20 +52,24 @@ jobs:
           curl -fsSLO "https://nodejs.org/dist/${VERSIONE}/node-${VERSIONE}-win-x64.zip"
           unzip -q "node-${VERSIONE}-win-x64.zip" -d node-extract
 
-          mkdir -p dist/qo-print-bridge/node
-          cp "node-extract/node-${VERSIONE}-win-x64/node.exe" dist/qo-print-bridge/node/
-          cp "node-extract/node-${VERSIONE}-win-x64/LICENSE" dist/qo-print-bridge/node/LICENSE.Node.js
+          mkdir -p "$PKG/node"
+          cp "node-extract/node-${VERSIONE}-win-x64/node.exe" "$PKG/node/"
+          cp "node-extract/node-${VERSIONE}-win-x64/LICENSE" "$PKG/node/LICENSE.Node.js"
 
-          cd dist && zip -rq "qo-print-bridge-windows-${V}.zip" qo-print-bridge
-          echo "Zip Windows: $(du -h "qo-print-bridge-windows-${V}.zip" | cut -f1)"
+          ( cd dist/win && zip -rq "../qo-print-bridge-windows-${V}.zip" qo-print-bridge )
+          echo "Zip Windows: $(du -h "dist/qo-print-bridge-windows-${V}.zip" | cut -f1)"
 
       - name: Pacchetto Linux
         run: |
           set -euo pipefail
           V="${{ steps.ver.outputs.version }}"
-          mkdir -p dist/qo-print-bridge
-          cp -r bin package.json README.md LICENSE installa-linux.sh docs dist/qo-print-bridge/
-          cd dist && tar -czf "qo-print-bridge-linux-${V}.tar.gz" qo-print-bridge
+          PKG="dist/linux/qo-print-bridge"
+
+          mkdir -p "$PKG"
+          cp -r bin package.json README.md LICENSE installa-linux.sh docs "$PKG/"
+
+          ( cd dist/linux && tar -czf "../qo-print-bridge-linux-${V}.tar.gz" qo-print-bridge )
+          echo "Tar Linux: $(du -h "dist/qo-print-bridge-linux-${V}.tar.gz" | cut -f1)"
 
       - name: Pubblica la release
         uses: softprops/action-gh-release@v2
@@ -82,6 +86,5 @@ jobs:
             La guida completa è in `docs/GUIDA-STAMPANTI.md`.
           files: |
             dist/qo-print-bridge-windows-${{ steps.ver.outputs.version }}.zip
-            dist/qo-print-bridge-linux-${{ steps.ver.outputs.version }}.tar.gz
-          generate_release_notes: true
+            dist/qo-print-bridge-linux-${{ steps.ver.outputs.version }}.tar.gz          generate_release_notes: true
           draft: false

@@ -88,6 +88,8 @@ jobs:
 
             La guida completa è in `docs/GUIDA-STAMPANTI.md`.
           files: |
-            dist/qo-print-bridge-windows-${{ steps.ver.outputs.version }}.zip
-            dist/qo-print-bridge-linux-${{ steps.ver.outputs.version }}.tar.gz          generate_release_notes: true
+            ${{ github.workspace }}/dist/qo-print-bridge-windows-${{ steps.ver.outputs.version }}.zip
+            ${{ github.workspace }}/dist/qo-print-bridge-linux-${{ steps.ver.outputs.version }}.tar.gz
+          fail_on_unmatched_files: true
+          generate_release_notes: true
           draft: false

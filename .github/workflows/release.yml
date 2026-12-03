@@ -38,7 +38,7 @@ jobs:
         run: |
           set -euo pipefail
           V="${{ steps.ver.outputs.version }}"
-          PKG="dist/win/qo-print-bridge"
+          PKG="$GITHUB_WORKSPACE/dist/win/qo-print-bridge"
 
           mkdir -p "$PKG"
           cp -r bin package.json README.md LICENSE installa-windows.bat docs "$PKG/"
@@ -56,20 +56,23 @@ jobs:
           cp "node-extract/node-${VERSIONE}-win-x64/node.exe" "$PKG/node/"
           cp "node-extract/node-${VERSIONE}-win-x64/LICENSE" "$PKG/node/LICENSE.Node.js"
 
-          ( cd dist/win && zip -rq "../qo-print-bridge-windows-${V}.zip" qo-print-bridge )
-          echo "Zip Windows: $(du -h "dist/qo-print-bridge-windows-${V}.zip" | cut -f1)"
+          ( cd "$GITHUB_WORKSPACE/dist/win" && zip -rq "$GITHUB_WORKSPACE/dist/qo-print-bridge-windows-${V}.zip" qo-print-bridge )
+          echo "Zip Windows: $(du -h "$GITHUB_WORKSPACE/dist/qo-print-bridge-windows-${V}.zip" | cut -f1)"
 
       - name: Pacchetto Linux
         run: |
           set -euo pipefail
           V="${{ steps.ver.outputs.version }}"
-          PKG="dist/linux/qo-print-bridge"
+          PKG="$GITHUB_WORKSPACE/dist/linux/qo-print-bridge"
 
           mkdir -p "$PKG"
           cp -r bin package.json README.md LICENSE installa-linux.sh docs "$PKG/"
 
-          ( cd dist/linux && tar -czf "../qo-print-bridge-linux-${V}.tar.gz" qo-print-bridge )
-          echo "Tar Linux: $(du -h "dist/qo-print-bridge-linux-${V}.tar.gz" | cut -f1)"
+          ( cd "$GITHUB_WORKSPACE/dist/linux" && tar -czf "$GITHUB_WORKSPACE/dist/qo-print-bridge-linux-${V}.tar.gz" qo-print-bridge )
+          echo "Tar Linux: $(du -h "$GITHUB_WORKSPACE/dist/qo-print-bridge-linux-${V}.tar.gz" | cut -f1)"
+
+      - name: Elenco dei file da pubblicare
+        run: ls -la $GITHUB_WORKSPACE/dist/
 
       - name: Pubblica la release
         uses: softprops/action-gh-release@v2

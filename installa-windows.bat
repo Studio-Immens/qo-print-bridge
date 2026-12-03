@@ -1,51 +1,29 @@
 @echo off
 REM ---------------------------------------------------------------------------
 REM  Studio Immens Quick Order - Print Bridge
-REM  Installazione su Windows: crea il comando e avvia l'accoppiamento.
+REM
+REM  Questo file serve solo a fare doppio click: tutto il lavoro lo fa
+REM  bin\installa.ps1, con finestre di dialogo (niente prompt dei comandi).
 REM ---------------------------------------------------------------------------
-setlocal EnableDelayedExpansion
 
-where node >nul 2>nul
+set "PS1=%~dp0bin\installa.ps1"
+
+if not exist "%PS1%" (
+    echo.
+    echo  File di installazione mancanti.
+    echo  Scompatta di nuovo lo ZIP e riprova.
+    echo.
+    pause
+    exit /b 1
+)
+
+powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%PS1%"
+
+REM Se qualcosa e' andato storto senza mostrare finestre, lo dico qui.
 if errorlevel 1 (
     echo.
-    echo  Node.js non risulta installato.
-    echo  Scaricalo da https://nodejs.org  ^(versione 18 o superiore^) e riprova.
+    echo  L'installazione non e' andata a buon fine.
+    echo  Controlla il messaggio mostrato e riprova.
     echo.
     pause
-    exit /b 1
 )
-
-for /f "tokens=*" %%v in ('node -v') do set NODEV=%%v
-echo  Node rilevato: %NODEV%
-
-set HERE=%~dp0
-set TARGET=%LOCALAPPDATA%\QOPrintBridge
-
-if not exist "%TARGET%" mkdir "%TARGET%"
-xcopy /E /I /Y /Q "%HERE%bin" "%TARGET%\bin" >nul
-if exist "%HERE%package.json" copy /Y "%HERE%package.json" "%TARGET%\" >nul
-
-echo.
-echo  Ponte installato in: %TARGET%
-echo.
-set /p SITEURL= Indirizzo del sito (es. https://natillabistrot.it):
-if "%SITEURL%"=="" (
-    echo  Nessun indirizzo: installazione annullata.
-    pause
-    exit /b 1
-)
-set /p PAIRCODE= Codice di accoppiamento (Gestione ^> Stampanti ^> Ponti di stampa):
-
-node "%TARGET%\bin\qo-print-bridge.js" --pair --url "%SITEURL%" --code "%PAIRCODE%"
-if errorlevel 1 (
-    echo.
-    echo  Accoppiamento non riuscito. Controlla url e codice.
-    pause
-    exit /b 1
-)
-
-echo.
-echo  Per avviare il ponte:  node "%TARGET%\bin\qo-print-bridge.js" --url %SITEURL%
-echo  Per farlo partire da solo con Windows, vedi docs\GUIDA-STAMPANTI.md
-echo.
-pause

@@ -1,18 +1,16 @@
 # Collegare una stampante a Quick Order
 
 Guida pratica per far uscire le comande su una stampante termica.
-Scritta per chi gestisce il locale, non per programmatori.
+Scritta per chi gestisce il locale: **niente comandi da digitare**.
 
 ---
 
 ## Prima di tutto: quale stampante avete?
 
-Ci sono tre casi. Trovate il vostro e seguite quella sezione.
-
 | Caso | Come si riconosce | Difficoltà |
 |---|---|---|
 | **A. Termica di rete** (Ethernet) | ha una presa LAN, un IP, sta nella rete del locale | ⭐ la più semplice |
-| **B. Termica USB su un PC** | si collega con il cavo USB al PC della cassa | ⭐⭐ serve il ponte |
+| **B. Termica USB su un PC** | si collega con il cavo USB al PC della cassa | ⭐⭐ serve un piccolo programma |
 | **C. Termica Bluetooth** | si collega dal telefono | ⭐⭐⭐ solo da app dedicata |
 
 > **Consiglio pratico.** Se dovete comprare una stampante, prendetela **di rete**:
@@ -23,7 +21,7 @@ Ci sono tre casi. Trovate il vostro e seguite quella sezione.
 
 ## Caso A — Termica di rete (consigliato)
 
-La stampante stampa da sola: non serve installare niente sul PC.
+La stampante stampa da sola: **non serve installare niente**, né sul PC né sul sito.
 
 ### 1. Trovate l'indirizzo IP della stampante
 
@@ -31,22 +29,11 @@ Accendete la stampante e collegate il cavo di rete. Per conoscere l'IP:
 
 - **Modo semplice:** tenete premuto il tasto **FEED** mentre accendete. La
   stampante stampa una pagina di autotest con `IP Address: 192.168.x.x`.
-- **Altri modi:** cercate la stampante nell'app del router, oppure nel foglio
-  illustrativo del modello.
+- **Altri modi:** cercatela nell'app del router, oppure nel foglio illustrativo.
 
-Scrivete l'indirizzo: vi servirà tra poco.
+Scrivete l'indirizzo: vi serve tra poco.
 
-### 2. Verificate che il PC la raggiunga
-
-Aprire il terminale (Prompt dei comandi su Windows) e digitare:
-
-```
-ping 192.168.1.50
-```
-
-Sostituite l'indirizzo con il vostro. Se risponde, siete a posto.
-
-### 3. Aggiungetela nel gestionale
+### 2. Aggiungetela nel gestionale
 
 **Gestione → Stampanti → Nuova stampante**
 
@@ -54,229 +41,138 @@ Sostituite l'indirizzo con il vostro. Se risponde, siete a posto.
 |---|---|
 | **Nome** | qualcosa di riconoscibile: `Termica cucina` |
 | **Tipo** | `Rete ESC/POS` |
-| **Reparto** | il reparto che quella stampante serve: `Cucina`, `Bar`… |
+| **Reparto** | quello che serve quella stampante: `Cucina`, `Bar`… |
 | **Host / IP / Device** | l'indirizzo IP trovato al punto 1 |
-| **Porta** | `9100` (è lo standard; se non funziona provate `9100`, poi `9101`) |
+| **Porta** | `9100` (standard; se non funziona provate `9101`) |
 | **Attiva** | spuntato |
 
-Salvate, poi premete **Test** accanto alla stampante: deve uscire un biglietto
-di prova. Se esce, avete finito.
+Salvate, poi premete **Test** accanto alla stampante: deve uscire un biglietto.
+Se esce, avete finito.
 
-### 4. Dite al sistema quale reparto stampa dove
-
-Il reparto lo avete già scelto al punto 3. Ogni comanda andrà alla stampante
-del reparto giusto: una comanda del Bar andrà alla stampante del Bar.
-
-**Fatto.** Da qui in avanti, ogni ordine confermato si stampa da solo.
+**Fatto.** Ogni ordine confermato si stampa da solo.
 
 ---
 
-## Caso B — Termica USB su un PC
+## Caso B — Termica USB su un PC Windows
 
 Il browser di un sito web **non può** parlare con una porta USB: serve un
-piccolo programma sul PC, il **ponte**. Gira in background e inoltra le
-comande alla stampante.
+piccolo programma sul PC, il **ponte**. Gira in background e inoltra le comande
+alla stampante.
 
-Cosa serve: il PC della cassa deve restare acceso quando volete stampare.
+> **Cosa serve al cliente:** solo il PC acceso. **Non** deve installare Node,
+> non deve aprire il prompt dei comandi, non servono permessi da amministratore.
 
-### 1. Installate Node.js
+### 1. Collegate la stampante e accendetela
 
-Andate su [nodejs.org](https://nodejs.org) e scaricate la versione **LTS**
-(la prima che trovate). Installate con le opzioni predefinite.
-
-Per controllare che sia andata: aprite il Prompt dei comandi e digitate
-`node -v`. Deve rispondere `v18.x` o superiore.
-
-### 2. Installate la stampante in Windows
-
-Collegate la termica via USB e accendetela. Windows la riconosce da sola.
-Se non compare:
+Windows la riconosce da sola. Se non compare:
 
 1. **Impostazioni → Bluetooth e dispositivi → Stampanti e scanner**
 2. **Aggiungi stampante**
 3. Scegliete la vostra termica dall'elenco
 
-Annotate **il nome esatto** con cui compare (es. `EPSON TM-T20III`): servirà.
+Annotate **il nome esatto** con cui compare (es. `EPSON TM-T20III`).
 
-### 3. Scaricate il ponte
+### 2. Scaricate il ponte
 
-Scaricate lo ZIP della release dal repository e scompattatelo dove volete
-(va bene anche sul Desktop).
+Nel gestionale: **Gestione → Stampanti → Ponti di stampa → Windows**.
 
-### 4. Fate partire l'installazione
+Oppure direttamente: [release del ponte](https://github.com/Studio-Immens/qo-print-bridge/releases/latest)
 
-Doppio click su **`installa-windows.bat`**.
+### 3. Scompattate lo ZIP dove volete
 
-Vi chiederà due cose:
+Va bene anche sul Desktop. Dentro trovate:
 
-1. **Indirizzo del sito** → `https://natillabistrot.it`
-2. **Codice di accoppiamento** → vedi punto 5
+```
+qo-print-bridge/
+  installa-windows.bat        ← questo
+  bin/
+  node/                       ← il programma che serve (già incluso)
+  docs/
+```
 
-### 5. Generate il codice nel gestionale
+### 4. Doppio click su `installa-windows.bat`
+
+Compare una finestra "Quick Order - Installazione". Fa tutto da sola:
+
+- prepara il programma di stampa (se manca, lo scarica: **nessun Node da installare**)
+- copia i file
+- **vi chiede l'indirizzo del sito** → `https://natillabistrot.it`
+- **vi chiede il codice** (vedi punto 5)
+- crea le icone sul Desktop
+- imposta l'avvio automatico a ogni accensione
+- avvia subito il ponte
+
+Alla fine compare **"Installazione completata"**.
+
+### 5. Dove prendo il codice?
 
 **Gestione → Stampanti → Ponti di stampa**
 
-Scrivete un nome (`Cassa sala`) e premete **Aggiungi ponte**.
-Compare un codice di 8 lettere: copiatelo subito, dura **15 minuti** e vale
-per **un solo** PC.
+Scrivete un nome (`Cassa sala`) e premete **Aggiungi ponte**. Compare un
+codice di 8 lettere: incollatelo nella finestra dell'installazione.
+Dura **15 minuti** e vale per **un solo** PC.
 
-### 6. Collegate la stampante al ponte
+> Se il codice è scaduto l'installazione ve lo dice chiaramente e potete
+> rifarla: bastano 30 secondi.
 
-Tornate in **Gestione → Stampanti → Nuova stampante**:
+### 6. Dite al gestionale quale stampante usare
+
+**Gestione → Stampanti → Nuova stampante**
 
 | Campo | Cosa mettere |
 |---|---|
 | **Nome** | `Termica cassa` |
 | **Tipo** | `Ponte locale (USB/LAN)` |
 | **Reparto** | il reparto servito |
-| **Ponte** | scegliete il ponte creato al punto 5 (`Cassa sala`) |
+| **Ponte** | il ponte creato al punto 5 (`Cassa sala`) |
 | **Connessione** | `USB` |
 | **Host / IP / Device** | **il nome esatto della stampante in Windows** |
 
-Salvate. In **Ponti di stampa** comparirà **Stampanti scoperte** con un
-collegamento *Aggiungi come stampante*: potete usare quello invece di
-scrivere il nome a mano.
+Salvate. In **Ponti di stampa** trovate anche **Stampanti scoperte** con il
+collegamento *Aggiungi come stampante*: potete usare quello invece di scrivere
+il nome a mano.
 
-### 7. Avviate il ponte
+Premete **Test**: deve uscire il biglietto.
 
-Il programma di installazione vi ha già accoppiato il PC. Ora serve avviarlo:
+### Fatto. Cosa succede da qui in poi
 
-```
-node "%LOCALAPPDATA%\QOPrintBridge\bin\qo-print-bridge.js" --url https://natillabistrot.it
-```
-
-Deve comparire:
-
-```
-[..] Ponte avviato (v1.0.0) verso https://natillabistrot.it
-[..] Intervallo di polling: 2500 ms
-```
-
-Lasciate la finestra aperta. In **Gestione → Stampanti** il ponte deve
-risultare **online**.
-
-Ora premete **Test**: deve uscire il biglietto.
-
-### 8. Fatelo partire da solo (consigliato)
-
-Aprire quella finestra a mano ogni mattina è scomodo. Create un'attività
-automatica:
-
-1. **Menu Start → "Utilità di pianificazione"**
-2. **Crea attività di base**
-3. Nome: `Quick Order Print Bridge`
-4. Trigger: **All'avvio del computer**
-5. Azione: **Avvia programma**
-   - Programma: il percorso di `node.exe` (di solito `C:\Program Files\nodejs\node.exe`)
-   - Argomenti: `"C:\Users\VOSTRO_NOME\AppData\Local\QOPrintBridge\bin\qo-print-bridge.js" --url https://natillabistrot.it`
-   - *Avvia in*: `C:\Users\VOSTRO_NOME\AppData\Local\QOPrintBridge`
-6. Spuntate **Esegui anche se l'utente non ha effettuato l'accesso**
-7. Salvate
+- Il ponte parte **da solo** a ogni accensione del PC.
+- Sul Desktop ci sono due icone:
+  - **Quick Order - Stampa** → riavvia il ponte se serve
+  - **Quick Order - Verifica stampanti** → controllo guidato, senza comandi
+- Se qualcosa non funziona, aprite **Quick Order - Verifica stampanti**:
+  vi dice in italiano cosa non va (ponte spento, stampante non installata,
+  ultime attività).
 
 ### Se la stampa non esce
 
-Aprire il Prompt dei comandi nella cartella del ponte e lanciare:
-
-```
-powershell -ExecutionPolicy Bypass -File bin\diagnostica.ps1
-```
-
-Elenca le stampanti e verifica che siano raggiungibili. Poi:
-
-```
-node bin\qo-print-bridge.js --discover
-```
-
-Deve elencare la vostra termica. Se non c'è, Windows non l'ha installata.
+1. Doppio click su **Quick Order - Verifica stampanti** sul Desktop
+2. Leggete il messaggio
+3. Nel gestionale aprite **Gestione → Stampanti → scheda Coda**: la colonna
+   **Errore** dice cosa non ha funzionato (stampante spenta, nome sbagliato…)
 
 ---
 
 ## Caso B-bis — Termica USB su Linux / Raspberry
 
-### 1. Installate Node
+Un solo comando, che installa anche Node se manca:
 
 ```bash
-sudo apt update && sudo apt install -y nodejs
-node -v   # serve 18 o superiore
-```
-
-Se la versione è vecchia, usate [nvm](https://github.com/nvm-sh/nvm) oppure
-il repository ufficiale di Node.
-
-### 2. Collegate la stampante e trovate il device
-
-```bash
-ls /dev/usb/lp*
-```
-
-Dovete vedere qualcosa come `/dev/usb/lp0`. Se non c'è:
-
-```bash
-lsusb                       # la stampante compare?
-sudo usermod -a -G lp $USER # datevi i permessi sul gruppo stampanti
-```
-
-Poi **uscite e rientrate** nel sistema (o riavviate), altrimenti i permessi
-non si applicano.
-
-Per verificare che scriva:
-
-```bash
-echo -e "Prova\n\n\n" | sudo tee /dev/usb/lp0
-```
-
-### 3. Installate il ponte
-
-```bash
-tar -xzf qo-print-bridge-linux.tar.gz
-cd qo-print-bridge
 bash installa-linux.sh
 ```
 
-Vi chiede indirizzo e codice di accoppiamento (come al punto 5 del caso B).
+Chiede indirizzo e codice, installa il servizio e lo avvia. Poi aggiungete la
+stampante come nel caso B, punto 6, con **Host / IP / Device** = `/dev/usb/lp0`.
 
-### 4. Aggiungete la stampante nel gestionale
-
-Come nel caso B, punto 6, ma con **Host / IP / Device** = `/dev/usb/lp0`.
-
-### 5. Avviate il ponte
+Verifica e registro:
 
 ```bash
-~/.local/bin/qo-print-bridge --url https://natillabistrot.it
-```
-
-### 6. Servizio automatico
-
-```bash
-mkdir -p ~/.config/systemd/user
-cat > ~/.config/systemd/user/qo-print-bridge.service <<'EOF'
-[Unit]
-Description=Quick Order Print Bridge
-After=network-online.target
-
-[Service]
-ExecStart=%h/.local/bin/qo-print-bridge --url https://natillabistrot.it
-Restart=always
-RestartSec=10
-
-[Install]
-WantedBy=default.target
-EOF
-
-systemctl --user daemon-reload
-systemctl --user enable --now qo-print-bridge
 systemctl --user status qo-print-bridge
+journalctl --user -u qo-print-bridge -f
 ```
 
-### Con CUPS (alternativa al device)
-
-Se preferite passare da CUPS invece che dal device:
-
-```bash
-lpstat -p          # elenca le code
-```
-
-E nel gestionale mettete come **Host / IP / Device** il **nome della coda**.
+Se il device non compare: `ls /dev/usb/lp*`. Se non c'è nulla, l'utente deve
+essere nel gruppo `lp` (lo script lo fa, ma serve uscire e rientrare).
 
 ---
 
@@ -284,30 +180,8 @@ E nel gestionale mettete come **Host / IP / Device** il **nome della coda**.
 
 Onestamente: **sconsigliato** per la cassa.
 
-Un sito web non può usare il Bluetooth. Servirebbe un'app nativa con i
-permessi Bluetooth, quindi un progetto separato. Se avete già una stampante
-Bluetooth, la strada più semplice è:
-
-1. collegarla a un PC via USB (quasi tutti i modelli Bluetooth hanno anche USB)
-2. usare il caso B
-
----
-
-## Come sapere se funziona
-
-Tre controlli, in ordine:
-
-**1. Il ponte è online?**
-Gestione → Stampanti → Ponti di stampa → la colonna **Stato** deve dire `online`.
-Se dice `offline`, il programma sul PC non sta girando.
-
-**2. La stampante è attiva?**
-Gestione → Stampanti → la colonna **Attiva** deve essere spuntata.
-
-**3. Arrivano i lavori?**
-Gestione → Stampanti → scheda **Coda**: qui vedete ogni singola stampa con
-lo stato (`pending`, `printed`, `failed`) e l'eventuale errore.
-Se è `failed`, leggete la colonna **Errore**: dice cosa non ha funzionato.
+Un sito web non può usare il Bluetooth. Quasi tutte le termiche Bluetooth hanno
+anche la porta USB: collegatele via USB e usate il caso B.
 
 ---
 
@@ -317,12 +191,11 @@ Ogni prodotto ha un **reparto** (Bar, Cucina…). Quando arriva un ordine con
 prodotti di reparti diversi, partono **comande separate**: il caffè va alla
 stampante del bar, la pizza a quella della cucina.
 
-Assegnate il reparto a ogni prodotto da **Gestione → Prodotti**, e la
-stampante al reparto da **Gestione → Stampanti**.
+Assegnate il reparto ai prodotti da **Gestione → Prodotti**, e la stampante al
+reparto da **Gestione → Stampanti**.
 
-Se un reparto non ha stampante, la comanda non esce da sola: potete però
-stamparla a mano da **Ordini Reparti**, con il pulsante **Stampa comanda**
-(scegliendo la stampante al momento).
+Se un reparto non ha stampante, la comanda non esce da sola: potete stamparla
+a mano da **Ordini Reparti**, con il pulsante **Stampa comanda**.
 
 ---
 
@@ -331,13 +204,14 @@ stamparla a mano da **Ordini Reparti**, con il pulsante **Stampa comanda**
 | Sintomo | Causa | Rimedio |
 |---|---|---|
 | Il Test non stampa nulla | IP o porta sbagliati | ricontrollate l'autotest della stampante |
-| Funziona il ping ma non stampa | porta diversa da 9100 | provate 9101, oppure leggete il manuale |
-| Il ponte dice `offline` | il programma è chiuso | riavviatelo, o create il servizio automatico |
-| Sulla coda vedo `failed` | dettaglio nella colonna Errore | spesso è la stampante spenta o il nome sbagliato |
+| Funziona il ping ma non stampa | porta diversa da 9100 | provate 9101 |
+| Il ponte dice `offline` | il programma è chiuso | icona **Quick Order - Stampa** |
+| Sulla coda vedo `failed` | dettaglio nella colonna Errore | spesso stampante spenta o nome errato |
 | Esce `&nbsp;` o simboli strani | codepage della termica | impostate la termica su `CP858` o `CP437` |
-| Taglia il testo a metà | larghezza carta | in Stampanti scegliete 58 mm o 80 mm come la vostra |
-| Non esce niente su USB Windows | permessi o nome errato | `powershell -File bin\diagnostica.ps1` |
-| Il codice di accoppiamento "non è valido" | scaduto (15 min) o già usato | generatene un altro |
+| Taglia il testo a metà | larghezza carta | in Stampanti scegliete 58 o 80 mm come la vostra |
+| Non esce niente su USB Windows | nome stampante errato | **Quick Order - Verifica stampanti** vi elenca i nomi esatti |
+| Il codice è "non valido" | scaduto (15 min) o già usato | generatene un altro e rifate l'installazione |
+| "Questa stampante non accetta dati RAW" | non è una ESC/POS | servono stampanti termiche, non ufficio o PDF |
 
 ---
 
@@ -345,6 +219,12 @@ stamparla a mano da **Ordini Reparti**, con il pulsante **Stampa comanda**
 
 **Devo tenere acceso il PC?**
 Solo per le stampanti USB. Con una termica di rete no.
+
+**Devo installare qualcosa?**
+No. Lo ZIP contiene già tutto, Node compreso.
+
+**Servono permessi da amministratore?**
+No.
 
 **Posso avere più stampanti?**
 Sì, quante volete, una per reparto. Anche più ponti su PC diversi.
@@ -356,5 +236,5 @@ No. Restano in coda e vengono stampate quando il ponte torna a rispondere.
 Passano solo dal vostro sito, in HTTPS. Nessun servizio esterno.
 
 **Ho cambiato PC. Devo rifare tutto?**
-Rifate l'accoppiamento (punto 5) sul nuovo PC e revocate il vecchio ponte
-da Gestione → Stampanti → Ponti di stampa.
+Rifate l'installazione sul nuovo PC e revocate il vecchio ponte da
+Gestione → Stampanti → Ponti di stampa.

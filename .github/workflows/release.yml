@@ -31,22 +31,55 @@ jobs:
           echo "version=$VERSION" >> $GITHUB_OUTPUT
           echo "Versione: $VERSION"
 
-      - name: Pacchetto Windows
+      # Il pacchetto Windows include Node.js portable (solo node.exe): il
+      # cliente non deve installare nulla, ne' avere permessi amministratore.
+      # Lo ZIP passa da ~20 KB a ~40 MB. I moduli core (http, https, net, fs)
+      # sono compilati dentro node.exe: node_modules non serve e non va incluso.
+      - name: Pacchetto Windows (con Node incluso)
         run: |
+          set -euo pipefail
+          V="${{ steps.ver.outputs.version }}"
+
           mkdir -p dist/qo-print-bridge
           cp -r bin package.json README.md LICENSE installa-windows.bat docs dist/qo-print-bridge/
-          cd dist && zip -rq "qo-print-bridge-windows-${{ steps.ver.outputs.version }}.zip" qo-print-bridge
+
+          # Versione LTS corrente, presa dall'indice ufficiale (non da un
+          # major fisso: latest-v20.x non esiste piu').
+          VERSIONE=$(curl -fsSL https://nodejs.org/dist/index.json \
+            | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{const j=JSON.parse(d);const x=j.find(r=>r.lts&&r.files.includes("win-x64-zip"));process.stdout.write(x.version)})')
+          echo "Node LTS: $VERSIONE"
+
+          curl -fsSLO "https://nodejs.org/dist/${VERSIONE}/node-${VERSIONE}-win-x64.zip"
+          unzip -q "node-${VERSIONE}-win-x64.zip" -d node-extract
+
+          mkdir -p dist/qo-print-bridge/node
+          cp "node-extract/node-${VERSIONE}-win-x64/node.exe" dist/qo-print-bridge/node/
+          cp "node-extract/node-${VERSIONE}-win-x64/LICENSE" dist/qo-print-bridge/node/LICENSE.Node.js
+
+          cd dist && zip -rq "qo-print-bridge-windows-${V}.zip" qo-print-bridge
+          echo "Zip Windows: $(du -h "qo-print-bridge-windows-${V}.zip" | cut -f1)"
 
       - name: Pacchetto Linux
         run: |
+          set -euo pipefail
+          V="${{ steps.ver.outputs.version }}"
           mkdir -p dist/qo-print-bridge
           cp -r bin package.json README.md LICENSE installa-linux.sh docs dist/qo-print-bridge/
-          cd dist && tar -czf "qo-print-bridge-linux-${{ steps.ver.outputs.version }}.tar.gz" qo-print-bridge
+          cd dist && tar -czf "qo-print-bridge-linux-${V}.tar.gz" qo-print-bridge
 
       - name: Pubblica la release
         uses: softprops/action-gh-release@v2
         with:
           name: Version ${{ steps.ver.outputs.version }}
+          body: |
+            ## Installazione
+
+            **Windows** — scompatta lo ZIP, doppio click su `installa-windows.bat`.
+            Node.js è già incluso: non serve installare nulla.
+
+            **Linux / Raspberry** — estrai l'archivio ed esegui `bash installa-linux.sh`.
+
+            La guida completa è in `docs/GUIDA-STAMPANTI.md`.
           files: |
             dist/qo-print-bridge-windows-${{ steps.ver.outputs.version }}.zip
             dist/qo-print-bridge-linux-${{ steps.ver.outputs.version }}.tar.gz

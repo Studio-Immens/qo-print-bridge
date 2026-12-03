@@ -2,28 +2,37 @@
 
 Collega le stampanti termiche del locale al gestionale **Studio Immens Quick Order**.
 
-Gira su **Windows** e **Linux** (anche Raspberry Pi). Non ha dipendenze: usa solo Node.
-
 ```
 Gestionale (WordPress)  <--HTTPS-->  questo ponte  --USB o LAN-->  stampante termica
 ```
 
+## Cosa deve fare il cliente
+
+**Windows:** scompattare lo ZIP e fare doppio click su `installa-windows.bat`.
+Nient'altro. **Node.js è incluso nel pacchetto**: non va installato, non servono
+permessi da amministratore, non si apre il prompt dei comandi.
+
+**Linux / Raspberry:** `bash installa-linux.sh`. Se Node manca, lo installa.
+
 ## Cosa serve
 
-- **Node.js 18** o superiore ([nodejs.org](https://nodejs.org))
-- Il gestionale raggiungibile dal PC del locale (anche in HTTPS)
+- Windows 10/11 oppure Linux (anche Raspberry Pi)
 - Una stampante termica ESC/POS, USB o di rete
+- Il gestionale raggiungibile dal PC (anche in HTTPS)
 
-Il ponte non scarica nulla da internet: parla solo con il vostro sito.
+Le stampanti **di rete** non hanno bisogno di questo ponte: si configurano
+direttamente dal gestionale.
 
 ## Installazione
 
 ### Windows
 
-1. Installate Node da [nodejs.org](https://nodejs.org) (versione LTS).
-2. Scaricate lo ZIP della release e scompattatelo.
-3. Fate doppio click su **`installa-windows.bat`**.
-4. Inserite indirizzo del sito e codice di accoppiamento.
+1. Scarica lo ZIP della release.
+2. Scompattalo dove vuoi (anche sul Desktop).
+3. Doppio click su **`installa-windows.bat`**.
+4. Inserisci indirizzo del sito e codice di accoppiamento.
+
+Lo script crea le icone sul Desktop e imposta l'avvio automatico.
 
 ### Linux / Raspberry
 
@@ -33,17 +42,7 @@ cd qo-print-bridge
 bash installa-linux.sh
 ```
 
-### A mano (se preferite)
-
-```bash
-node bin/qo-print-bridge.js --pair --url https://natillabistrot.it --code ABC12345
-node bin/qo-print-bridge.js --url https://natillabistrot.it
-```
-
-Il primo comando associa il PC; il secondo avvia il ponte. Il token viene salvato in
-`~/.qo-print-bridge.json` (solo leggibile dal vostro utente).
-
-## Comandi
+## Comandi (per chi vuole usarli)
 
 | Comando | Cosa fa |
 |---|---|
@@ -55,20 +54,20 @@ Il primo comando associa il PC; il secondo avvia il ponte. Il token viene salvat
 
 ## Dove si prende il codice di accoppiamento
 
-Nel gestionale: **Gestione → Stampanti → Ponti di stampa → Aggiungi ponte**.
-Il codice dura 15 minuti ed è monouso.
+**Gestione → Stampanti → Ponti di stampa → Aggiungi ponte**.
+Dura 15 minuti ed è monouso.
 
 ## Documentazione
 
-La guida passo-passo per collegare una stampante, con i casi reali
+Guida passo-passo per collegare una stampante, con i casi reali
 (USB su Windows, USB su Linux, termica di rete, problemi comuni):
 
 👉 **[docs/GUIDA-STAMPANTI.md](docs/GUIDA-STAMPANTI.md)**
 
 ## Sicurezza
 
-- Il token è univoco per ogni ponte e si revoca da Gestione → Stampanti.
-- Il ponte accetta solo comandi che arrivano dal vostro sito.
+- Token univoco per ogni ponte, revocabile da Gestione → Stampanti.
+- Il ponte risponde solo a richieste autenticate del vostro sito.
 - Le stampe non passano da servizi esterni.
 
 ## Sviluppo
@@ -78,6 +77,16 @@ node --test test/          # test completi, senza stampante
 node bin/qo-print-bridge.js --discover
 ```
 
+Struttura:
+
+- `bin/qo-print-bridge.js` — client, ciclo di polling, stampa (rete, device, CUPS)
+- `bin/installa.ps1` — installazione Windows con finestre grafiche
+- `bin/avvia.vbs` — avvio invisibile all'accensione
+- `bin/verifica.ps1` — diagnostica guidata per il cliente
+- `bin/raw-print.ps1` — invio RAW allo spooler Windows
+- `bin/diagnostica.ps1` — verifica tecnica delle stampanti
+
 ## Licenza
 
-GPL-2.0-or-later — Studio Immens.
+GPL-2.0-or-later — Studio Immens. Il binario Node.js incluso è distribuito
+sotto licenza MIT (vedi `node/LICENSE.Node.js`).

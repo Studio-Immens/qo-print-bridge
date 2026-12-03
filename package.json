@@ -1,0 +1,31 @@
+{
+  "name": "qo-print-bridge",
+  "version": "1.0.0",
+  "description": "Collega le stampanti termiche del locale al gestionale Studio Immens Quick Order. Windows, Linux e Raspberry.",
+  "main": "bin/qo-print-bridge.js",
+  "bin": {
+    "qo-print-bridge": "bin/qo-print-bridge.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node bin/qo-print-bridge.js",
+    "discover": "node bin/qo-print-bridge.js --discover",
+    "test": "node --test test/"
+  },
+  "keywords": [
+    "escpos",
+    "thermal-printer",
+    "restaurant",
+    "woocommerce",
+    "print-bridge"
+  ],
+  "author": "Studio Immens",
+  "license": "GPL-2.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Studio-Immens/qo-print-bridge.git"
+  },
+  "dependencies": {}
+}

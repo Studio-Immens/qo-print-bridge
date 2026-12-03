@@ -1,0 +1,54 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Test
+        run: node --test --test-timeout=25000 test/
+
+      - name: Versione
+        id: ver
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "Versione: $VERSION"
+
+      - name: Pacchetto Windows
+        run: |
+          mkdir -p dist/qo-print-bridge
+          cp -r bin package.json README.md LICENSE installa-windows.bat docs dist/qo-print-bridge/
+          cd dist && zip -rq "qo-print-bridge-windows-${{ steps.ver.outputs.version }}.zip" qo-print-bridge
+
+      - name: Pacchetto Linux
+        run: |
+          mkdir -p dist/qo-print-bridge
+          cp -r bin package.json README.md LICENSE installa-linux.sh docs dist/qo-print-bridge/
+          cd dist && tar -czf "qo-print-bridge-linux-${{ steps.ver.outputs.version }}.tar.gz" qo-print-bridge
+
+      - name: Pubblica la release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Version ${{ steps.ver.outputs.version }}
+          files: |
+            dist/qo-print-bridge-windows-${{ steps.ver.outputs.version }}.zip
+            dist/qo-print-bridge-linux-${{ steps.ver.outputs.version }}.tar.gz
+          generate_release_notes: true
+          draft: false

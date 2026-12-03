@@ -56,20 +56,19 @@ jobs:
           cp "node-extract/node-${VERSIONE}-win-x64/node.exe" "$PKG/node/"
           cp "node-extract/node-${VERSIONE}-win-x64/LICENSE" "$PKG/node/LICENSE.Node.js"
 
-          ( cd "$GITHUB_WORKSPACE/dist/win" && zip -rq "$GITHUB_WORKSPACE/dist/qo-print-bridge-windows-${V}.zip" qo-print-bridge )
-          echo "Zip Windows: $(du -h "$GITHUB_WORKSPACE/dist/qo-print-bridge-windows-${V}.zip" | cut -f1)"
+          ( cd "$GITHUB_WORKSPACE/dist/win" && zip -rq "$GITHUB_WORKSPACE/dist/qo-print-bridge-windows.zip" qo-print-bridge )
+          echo "Zip Windows: $(du -h "$GITHUB_WORKSPACE/dist/qo-print-bridge-windows.zip" | cut -f1)"
 
       - name: Pacchetto Linux
         run: |
           set -euo pipefail
-          V="${{ steps.ver.outputs.version }}"
           PKG="$GITHUB_WORKSPACE/dist/linux/qo-print-bridge"
 
           mkdir -p "$PKG"
           cp -r bin package.json README.md LICENSE installa-linux.sh docs "$PKG/"
 
-          ( cd "$GITHUB_WORKSPACE/dist/linux" && tar -czf "$GITHUB_WORKSPACE/dist/qo-print-bridge-linux-${V}.tar.gz" qo-print-bridge )
-          echo "Tar Linux: $(du -h "$GITHUB_WORKSPACE/dist/qo-print-bridge-linux-${V}.tar.gz" | cut -f1)"
+          ( cd "$GITHUB_WORKSPACE/dist/linux" && tar -czf "$GITHUB_WORKSPACE/dist/qo-print-bridge-linux.tar.gz" qo-print-bridge )
+          echo "Tar Linux: $(du -h "$GITHUB_WORKSPACE/dist/qo-print-bridge-linux.tar.gz" | cut -f1)"
 
       - name: Elenco dei file da pubblicare
         run: ls -la $GITHUB_WORKSPACE/dist/
@@ -88,8 +87,8 @@ jobs:
 
             La guida completa è in `docs/GUIDA-STAMPANTI.md`.
           files: |
-            ${{ github.workspace }}/dist/qo-print-bridge-windows-${{ steps.ver.outputs.version }}.zip
-            ${{ github.workspace }}/dist/qo-print-bridge-linux-${{ steps.ver.outputs.version }}.tar.gz
+            ${{ github.workspace }}/dist/qo-print-bridge-windows.zip
+            ${{ github.workspace }}/dist/qo-print-bridge-linux.tar.gz
           fail_on_unmatched_files: true
           generate_release_notes: true
           draft: false

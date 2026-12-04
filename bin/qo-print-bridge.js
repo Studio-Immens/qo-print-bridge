@@ -308,7 +308,175 @@ function printLocal(buffer, printerConfig) {
     return Promise.reject(new Error('Nessun metodo di stampa configurato per questa stampante'));
 }
 
+/* ------------------------------------------------------------------ */
+/* documenti fiscali                                                   */
+/* ------------------------------------------------------------------ */
+
+/*
+ * Un documento fiscale non e' una comanda: il ponte non lo interpreta, lo
+ * incornicia soltanto. Il testo del documento lo costruisce il gestionale
+ * (la logica fiscale resta versionata con il plugin); qui vive solo la
+ * messa in cornice del protocollo, che dipende dal modello di registratore.
+ *
+ * Protocollo 17: STX + testo + FS + ETX + LRC, dove LRC e' lo XOR di ogni
+ * byte da STX a ETX compresi. `raw` lascia il testo com'e' per i modelli che
+ * accettano uno stream. Un modello nuovo si aggiunge qui, senza toccare
+ * `printJob()`.
+ */
+const FISCAL_STX = 0x02;
+const FISCAL_FS = 0x1c;
+const FISCAL_ETX = 0x03;
+const FISCAL_DEFAULT_TIMEOUT = 8000;
+
+function xorBytes(buffer) {
+    let lrc = 0;
+    for (const byte of buffer) {
+        lrc ^= byte;
+    }
+    return lrc;
+}
+
+const PROTOCOLS = {
+    protocol17(text) {
+        const body = Buffer.from(String(text || ''), 'utf8');
+        const withoutLrc = Buffer.concat([
+            Buffer.from([FISCAL_STX]),
+            body,
+            Buffer.from([FISCAL_FS, FISCAL_ETX]),
+        ]);
+        return Buffer.concat([withoutLrc, Buffer.from([xorBytes(withoutLrc)])]);
+    },
+    raw(text) {
+        return Buffer.from(String(text || ''), 'utf8');
+    },
+};
+
+function frameFor(protocol, text) {
+    const name = String(protocol || '').trim();
+    if (!Object.prototype.hasOwnProperty.call(PROTOCOLS, name)) {
+        return null;
+    }
+    return PROTOCOLS[name](text);
+}
+
+function decodeFiscalEnvelope(payload) {
+    const raw = Buffer.from(String(payload || ''), 'base64');
+    if (!raw.length) {
+        throw new Error('Payload fiscale vuoto');
+    }
+    let envelope;
+    try {
+        envelope = JSON.parse(raw.toString('utf8'));
+    } catch (err) {
+        throw new Error('Payload fiscale non valido: non e\' un envelope JSON');
+    }
+    if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope)) {
+        throw new Error('Payload fiscale non valido: atteso un envelope JSON');
+    }
+    return envelope;
+}
+
+/**
+ * Invia un documento fiscale al registratore via TCP.
+ *
+ * L'esito e' onesto: un errore prima di scrivere il primo byte e' un
+ * fallimento netto; un timeout (o un errore) dopo la scrittura e' ambiguo,
+ * perche' il registratore potrebbe aver ricevuto il documento. In quel caso
+ * l'errore porta `ambiguous: true` e il ponte lo dice al server.
+ *
+ * Il formato della risposta del registratore non e' noto per tutti i modelli:
+ * si considerano terminatori ETX (0x03), EOT (0x04) e fine riga. Se il
+ * dispositivo non chiude e non manda nessun terminatore, si arriva al timeout
+ * (ambiguo). Un modello con un parser di risposta proprio si aggiunge qui.
+ */
+function printFiscal(job) {
+    return new Promise((resolve, reject) => {
+        let envelope;
+        try {
+            envelope = decodeFiscalEnvelope(job.payload);
+        } catch (err) {
+            reject(err);
+            return;
+        }
+
+        const protocol = String(envelope.protocol || '').trim();
+        const frame = frameFor(protocol, envelope.text);
+        if (!frame) {
+            reject(new Error('Protocollo non supportato: ' + (protocol || '(vuoto)')));
+            return;
+        }
+
+        const host = String(job.host || '').trim();
+        if (!host) {
+            reject(new Error('Host del registratore mancante'));
+            return;
+        }
+
+        const requested = Number(envelope.timeout_ms);
+        const timeout = Math.min(
+            30000,
+            Math.max(1000, Number.isFinite(requested) && requested > 0 ? requested : FISCAL_DEFAULT_TIMEOUT)
+        );
+
+        const socket = net.createConnection({ host: host, port: Number(job.port) || 9100 });
+        let written = false;
+        let settled = false;
+
+        const finish = (err) => {
+            if (settled) {
+                return;
+            }
+            settled = true;
+            socket.destroy();
+            if (err) {
+                if (written) {
+                    err.ambiguous = true;
+                }
+                reject(err);
+                return;
+            }
+            resolve(true);
+        };
+
+        socket.setTimeout(timeout);
+        socket.on('connect', () => {
+            written = true;
+            socket.write(frame, (err) => {
+                if (err) {
+                    finish(err);
+                }
+            });
+        });
+        socket.on('data', (chunk) => {
+            for (const byte of chunk) {
+                if (byte === 0x03 || byte === 0x04 || byte === 0x0a) {
+                    finish(null);
+                    return;
+                }
+            }
+        });
+        socket.on('end', () => {
+            if (written) {
+                finish(null);
+            }
+        });
+        socket.on('close', () => {
+            if (written) {
+                finish(null);
+            }
+        });
+        socket.on('timeout', () => {
+            finish(new Error('Registratore non risponde (timeout dopo l\'invio)'));
+        });
+        socket.on('error', (err) => finish(err));
+    });
+}
+
 async function printJob(job, cfg) {
+    if ('fiscal' === String(job && job.type ? job.type : '')) {
+        return printFiscal(job);
+    }
+
     const payload = decodePayload(job.payload);
 
     // Il server dice a quale stampante e' destinato il job: host e' un IP per
@@ -472,10 +640,16 @@ async function loop(ctx) {
                         log(label + ' stampato');
                     } catch (err) {
                         log(label + ' FALLITO: ' + err.message);
+                        const body = { status: 'failed', error: err.message };
+                        if (err && err.ambiguous) {
+                            // Dopo la scrittura il registratore potrebbe aver
+                            // emesso: il server deve saperlo, non ritentare.
+                            body.ambiguous = 1;
+                        }
                         await request(
                             'POST',
                             restUrl(ctx.cfg.url, '/jobs/' + job.id + '/ack'),
-                            { status: 'failed', error: err.message },
+                            body,
                             ctx.cfg.token
                         );
                     }
@@ -598,7 +772,23 @@ async function main() {
     await loop({ cfg: { url: normaliseBase(url), token: cfg.token } });
 }
 
-main().catch((err) => {
-    console.error('ERRORE: ' + err.message);
-    process.exitCode = 1;
-});
+if (require.main === module) {
+    main().catch((err) => {
+        console.error('ERRORE: ' + err.message);
+        process.exitCode = 1;
+    });
+}
+
+/*
+ * Esportato per i test: la cornice di un protocollo e l'invio di un job si
+ * provano senza far partire il ciclo di polling. Il binario continua a
+ * funzionare da solo quando e' lanciato con `node bin/qo-print-bridge.js`.
+ */
+module.exports = {
+    PROTOCOLS: PROTOCOLS,
+    frameFor: frameFor,
+    decodeFiscalEnvelope: decodeFiscalEnvelope,
+    printFiscal: printFiscal,
+    printJob: printJob,
+    xorBytes: xorBytes,
+};

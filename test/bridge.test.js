@@ -193,3 +193,248 @@ test('ciclo di stampa: ritira il job, lo stampa su TCP e conferma', async () => 
     assert.ok(acked, 'il ponte ha confermato il job');
     assert.strictEqual(acked.status, 'printed');
 });
+
+/* ------------------------------------------------------------------ */
+/* documenti fiscali                                                   */
+/* ------------------------------------------------------------------ */
+
+const net = require('node:net');
+const bridge = require('../bin/qo-print-bridge.js');
+
+function fiscalPayload(envelope) {
+    return Buffer.from(JSON.stringify(envelope), 'utf8').toString('base64');
+}
+
+function sleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fakePrinter(onData) {
+    const server = net.createServer((socket) => {
+        socket.on('error', () => {});
+        socket.on('data', (chunk) => onData(socket, chunk));
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    return { server, port: server.address().port };
+}
+
+test('fiscale protocol17: STX + testo + FS + ETX + LRC', async () => {
+    const text = 'DOCUMENTO FISCALE 12,20';
+    const chunks = [];
+    const printer = await fakePrinter((socket, chunk) => {
+        chunks.push(chunk);
+        socket.end();
+    });
+
+    await bridge.printJob({
+        id: 1,
+        type: 'fiscal',
+        host: '127.0.0.1',
+        port: printer.port,
+        payload: fiscalPayload({ protocol: 'protocol17', timeout_ms: 2000, text: text }),
+    });
+    printer.server.close();
+
+    const frame = Buffer.concat(chunks);
+    assert.ok(frame.length > 0, 'il registratore ha ricevuto byte');
+    assert.strictEqual(frame[0], 0x02, 'la cornice comincia con STX');
+    assert.strictEqual(frame[frame.length - 2], 0x03, 'la cornice finisce con ETX + LRC');
+
+    const fsIndex = frame.indexOf(0x1c);
+    assert.ok(fsIndex > 0 && fsIndex < frame.length - 2, 'FS sta prima di ETX');
+
+    // LRC calcolato qui in modo indipendente: XOR da STX a ETX compresi.
+    const covered = Buffer.concat([
+        Buffer.from([0x02]),
+        Buffer.from(text, 'utf8'),
+        Buffer.from([0x1c, 0x03]),
+    ]);
+    let lrc = 0;
+    for (const byte of covered) {
+        lrc ^= byte;
+    }
+    assert.strictEqual(frame[frame.length - 1], lrc, 'LRC e\' lo XOR da STX a ETX');
+});
+
+test('fiscale raw: il testo arriva invariato', async () => {
+    const text = 'RIGA 1\r\nRIGA 2';
+    const chunks = [];
+    const printer = await fakePrinter((socket, chunk) => {
+        chunks.push(chunk);
+        socket.end();
+    });
+
+    await bridge.printJob({
+        id: 2,
+        type: 'fiscal',
+        host: '127.0.0.1',
+        port: printer.port,
+        payload: fiscalPayload({ protocol: 'raw', timeout_ms: 2000, text: text }),
+    });
+    printer.server.close();
+
+    assert.deepStrictEqual(Buffer.concat(chunks), Buffer.from(text, 'utf8'));
+});
+
+test('fiscale: un protocollo sconosciuto non invia nulla', async () => {
+    let connections = 0;
+    const server = net.createServer((socket) => {
+        connections += 1;
+        socket.on('error', () => {});
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const port = server.address().port;
+
+    await assert.rejects(
+        bridge.printJob({
+            id: 3,
+            type: 'fiscal',
+            host: '127.0.0.1',
+            port: port,
+            payload: fiscalPayload({ protocol: 'protocollo-inventato', timeout_ms: 2000, text: 'X' }),
+        }),
+        (err) => {
+            assert.match(err.message, /Protocollo non supportato/);
+            assert.match(err.message, /protocollo-inventato/);
+            return true;
+        }
+    );
+    await sleep(100);
+    server.close();
+
+    assert.strictEqual(connections, 0, 'nessuna connessione aperta');
+});
+
+test('fiscale: timeout dopo la scrittura = esito ambiguo', async () => {
+    const chunks = [];
+    const printer = await fakePrinter((socket, chunk) => {
+        chunks.push(chunk);
+        // Riceve ma non risponde e non chiude: il ponte arriva al timeout.
+    });
+
+    await assert.rejects(
+        bridge.printJob({
+            id: 4,
+            type: 'fiscal',
+            host: '127.0.0.1',
+            port: printer.port,
+            payload: fiscalPayload({ protocol: 'protocol17', timeout_ms: 1000, text: 'LENTO' }),
+        }),
+        (err) => {
+            assert.match(err.message, /timeout/i);
+            assert.strictEqual(err.ambiguous, true, 'dopo la scrittura l\'esito e\' ambiguo');
+            return true;
+        }
+    );
+    printer.server.close();
+
+    assert.ok(Buffer.concat(chunks).length > 0, 'il documento era stato scritto');
+});
+
+test('fiscale: connessione rifiutata prima della scrittura non e\' ambigua', async () => {
+    const probe = await fakePrinter(() => {});
+    const port = probe.port;
+    await new Promise((resolve) => probe.server.close(resolve));
+
+    await assert.rejects(
+        bridge.printJob({
+            id: 5,
+            type: 'fiscal',
+            host: '127.0.0.1',
+            port: port,
+            payload: fiscalPayload({ protocol: 'protocol17', timeout_ms: 1000, text: 'MAI' }),
+        }),
+        (err) => {
+            assert.ok(!err.ambiguous, 'nessun byte scritto: esito netto, non ambiguo');
+            return true;
+        }
+    );
+});
+
+test('fiscale: il ponte tenta una volta sola e conferma una volta sola', async () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'qob-'));
+
+    let connections = 0;
+    const printer = net.createServer((socket) => {
+        connections += 1;
+        socket.on('data', () => {
+            socket.end(Buffer.from([0x03]));
+        });
+        socket.on('error', () => {});
+    });
+    await new Promise((resolve) => printer.listen(0, '127.0.0.1', resolve));
+    const printerPort = printer.address().port;
+
+    const acks = [];
+    let claimed = false;
+
+    const server = http.createServer((req, res) => {
+        const url = req.url || '';
+        if (url.indexOf('/pair') !== -1) {
+            res.writeHead(201, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ bridge_id: 9, token: 'tok', poll_interval: 0.1 }));
+            return;
+        }
+        if (url.indexOf('/heartbeat') !== -1) {
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end('{"ok":true}');
+            return;
+        }
+        if (url.indexOf('/jobs/claim') !== -1) {
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            if (claimed) {
+                res.end('{"jobs":[]}');
+                return;
+            }
+            claimed = true;
+            res.end(
+                JSON.stringify({
+                    jobs: [
+                        {
+                            id: 55,
+                            type: 'fiscal',
+                            printer_id: 4,
+                            kind: 'lan',
+                            host: '127.0.0.1',
+                            port: printerPort,
+                            payload: fiscalPayload({ protocol: 'protocol17', timeout_ms: 2000, text: 'FISCALE' }),
+                            attempt: 1,
+                        },
+                    ],
+                })
+            );
+            return;
+        }
+        if (url.indexOf('/ack') !== -1) {
+            let body = '';
+            req.on('data', (c) => (body += c));
+            req.on('end', () => {
+                acks.push(JSON.parse(body || '{}'));
+                res.writeHead(200, { 'Content-Type': 'application/json' });
+                res.end('{"ok":true}');
+            });
+            return;
+        }
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end('{}');
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const port = server.address().port;
+
+    await collect(run(['--pair', '--url', 'http://127.0.0.1:' + port, '--code', 'ABC'], { HOME: home, USERPROFILE: home }));
+
+    const loop = run(['--url', 'http://127.0.0.1:' + port], { HOME: home, USERPROFILE: home });
+    const deadline = Date.now() + 8000;
+    while (Date.now() < deadline && acks.length === 0) {
+        await sleep(100);
+    }
+    loop.kill('SIGTERM');
+    await new Promise((resolve) => loop.on('close', resolve));
+
+    server.close();
+    printer.close();
+
+    assert.strictEqual(acks.length, 1, 'una sola conferma');
+    assert.strictEqual(connections, 1, 'un solo tentativo di invio');
+    assert.strictEqual(acks[0].status, 'printed');
+});

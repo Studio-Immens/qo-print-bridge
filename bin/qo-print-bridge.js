@@ -32,12 +32,14 @@ const https = require('node:https');
 const net = require('node:net');
 const { URL } = require('node:url');
 
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const CONFIG_FILE = path.join(os.homedir(), '.qo-print-bridge.json');
 const DEFAULT_INTERVAL = 2500;
 const MAX_INTERVAL = 30000;
 const HTTP_TIMEOUT = 20000;
 const HEARTBEAT_EVERY = 30000;
+const ACK_ATTEMPTS = 3;
+const ACK_RETRY_DELAY = 500;
 
 /* ------------------------------------------------------------------ */
 /* configurazione                                                      */
@@ -130,6 +132,102 @@ function request(method, url, body, token) {
         }
         req.end();
     });
+}
+
+function sleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function ackOnce(cfg, jobId, body) {
+    return request('POST', restUrl(cfg.url, '/jobs/' + jobId + '/ack'), body, cfg.token);
+}
+
+/**
+ * Conferma `printed` con qualche tentativo e controlla lo stato HTTP.
+ *
+ * Una stampa riuscita non torna mai indietro: se la conferma non arriva il
+ * job resta `processing` sul server e l'operatore lo vede. Qui si ritenta
+ * solo la consegna della conferma, mai la stampa. L'ack `printed` e'
+ * idempotente lato server (se il job e' gia' `printed` risponde subito), per
+ * cui ripeterlo e' sicuro.
+ *
+ * @returns {Promise<boolean>} vero solo con una risposta 2xx.
+ */
+async function ackPrinted(cfg, jobId) {
+    let last = '';
+
+    for (let attempt = 1; attempt <= ACK_ATTEMPTS; attempt++) {
+        if (attempt > 1) {
+            await sleep(ACK_RETRY_DELAY);
+        }
+        try {
+            const res = await ackOnce(cfg, jobId, { status: 'printed' });
+            if (res.status >= 200 && res.status < 300) {
+                return true;
+            }
+            last = 'risposta HTTP ' + res.status;
+        } catch (err) {
+            last = err.message;
+        }
+        log(
+            'Conferma di stampa del job #' +
+                jobId +
+                ' non riuscita (tentativo ' +
+                attempt +
+                '/' +
+                ACK_ATTEMPTS +
+                '): ' +
+                last
+        );
+    }
+
+    return false;
+}
+
+/**
+ * Esegue un job e riporta l'esito senza confondere la stampa con l'ack.
+ *
+ * - `printJob()` risolto: il job e' stampato. Da quel punto in poi si
+ *   ritenta solo la conferma e non si manda mai `failed`, perche' un
+ *   `failed` farebbe ritentare la stampa e, per un documento fiscale,
+ *   emetterebbe un secondo documento.
+ * - `printJob()` fallito: il job non e' stampato e l'ack resta quello di
+ *   sempre. Netto (`failed`) prima della scrittura, `ambiguous` dopo.
+ *
+ * @param {object} job   Job ritirato dal server.
+ * @param {object} cfg   Configurazione con `url` e `token`.
+ * @param {object} [deps] Iniezione per i test (`print`, `confirmed`).
+ * @returns {Promise<boolean>} vero quando la stampa e' riuscita.
+ */
+async function handleJob(job, cfg, deps) {
+    const print = (deps && deps.print) || printJob;
+    const confirmed = (deps && deps.confirmed) || ackPrinted;
+    const label = 'job #' + job.id + ' (stampante ' + job.printer_id + ')';
+
+    try {
+        await print(job, cfg);
+    } catch (err) {
+        log(label + ' FALLITO: ' + err.message);
+        const body = { status: 'failed', error: err.message };
+        if (err && err.ambiguous) {
+            // Dopo la scrittura il registratore potrebbe aver
+            // emesso: il server deve saperlo, non ritentare.
+            body.ambiguous = 1;
+        }
+        await ackOnce(cfg, job.id, body);
+        return false;
+    }
+
+    if (await confirmed(cfg, job.id)) {
+        log(label + ' stampato');
+    } else {
+        log(
+            label +
+                ' stampato, ma il server non ha ricevuto la conferma: il job resta in lavorazione e non verra\' ritentato da qui.'
+        );
+    }
+
+    return true;
 }
 
 /* ------------------------------------------------------------------ */
@@ -633,26 +731,7 @@ async function loop(ctx) {
                     if (stopping) {
                         break;
                     }
-                    const label = 'job #' + job.id + ' (stampante ' + job.printer_id + ')';
-                    try {
-                        await printJob(job, ctx.cfg);
-                        await request('POST', restUrl(ctx.cfg.url, '/jobs/' + job.id + '/ack'), { status: 'printed' }, ctx.cfg.token);
-                        log(label + ' stampato');
-                    } catch (err) {
-                        log(label + ' FALLITO: ' + err.message);
-                        const body = { status: 'failed', error: err.message };
-                        if (err && err.ambiguous) {
-                            // Dopo la scrittura il registratore potrebbe aver
-                            // emesso: il server deve saperlo, non ritentare.
-                            body.ambiguous = 1;
-                        }
-                        await request(
-                            'POST',
-                            restUrl(ctx.cfg.url, '/jobs/' + job.id + '/ack'),
-                            body,
-                            ctx.cfg.token
-                        );
-                    }
+                    await handleJob(job, ctx.cfg);
                 }
             }
         } catch (err) {
@@ -785,10 +864,13 @@ if (require.main === module) {
  * funzionare da solo quando e' lanciato con `node bin/qo-print-bridge.js`.
  */
 module.exports = {
+    VERSION: VERSION,
     PROTOCOLS: PROTOCOLS,
     frameFor: frameFor,
     decodeFiscalEnvelope: decodeFiscalEnvelope,
     printFiscal: printFiscal,
     printJob: printJob,
+    handleJob: handleJob,
+    ackPrinted: ackPrinted,
     xorBytes: xorBytes,
 };

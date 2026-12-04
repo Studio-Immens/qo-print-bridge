@@ -438,3 +438,182 @@ test('fiscale: il ponte tenta una volta sola e conferma una volta sola', async (
     assert.strictEqual(connections, 1, 'un solo tentativo di invio');
     assert.strictEqual(acks[0].status, 'printed');
 });
+
+/* ------------------------------------------------------------------ */
+/* ack contro stampa: non si confondono                                */
+/* ------------------------------------------------------------------ */
+
+async function ackServer(handler) {
+    const acks = [];
+    const server = http.createServer((req, res) => {
+        let body = '';
+        req.on('data', (chunk) => (body += chunk));
+        req.on('end', () => {
+            acks.push(JSON.parse(body || '{}'));
+            handler(acks.length, req, res);
+        });
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+
+    return { server, acks, url: 'http://127.0.0.1:' + server.address().port };
+}
+
+function fiscalJob(id, port) {
+    return {
+        id: id,
+        type: 'fiscal',
+        printer_id: 4,
+        kind: 'lan',
+        host: '127.0.0.1',
+        port: port,
+        payload: fiscalPayload({ protocol: 'protocol17', timeout_ms: 2000, text: 'FISCALE' }),
+        attempt: 1,
+    };
+}
+
+test('version: il ponte dichiara la capacita\' fiscale (1.3.0)', async () => {
+    const pkg = require('../package.json');
+    const parts = bridge.VERSION.split('.').map(Number);
+
+    assert.strictEqual(bridge.VERSION, pkg.version, 'il binario e package.json dicono la stessa versione');
+    assert.ok(parts[0] > 1 || (1 === parts[0] && parts[1] >= 3), 'la versione non precede il supporto fiscale');
+});
+
+test('ack 500 poi 200: stampa riuscita, una sola stampa, nessun failed', async () => {
+    let connections = 0;
+    const printer = net.createServer((socket) => {
+        connections += 1;
+        socket.on('data', () => socket.end(Buffer.from([0x03])));
+        socket.on('error', () => {});
+    });
+    await new Promise((resolve) => printer.listen(0, '127.0.0.1', resolve));
+    const printerPort = printer.address().port;
+
+    const site = await ackServer((count, req, res) => {
+        if (1 === count) {
+            res.writeHead(500, { 'Content-Type': 'application/json' });
+            res.end('{"message":"errore interno"}');
+            return;
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end('{"ok":true}');
+    });
+
+    let prints = 0;
+    const printed = await bridge.handleJob(
+        fiscalJob(61, printerPort),
+        { url: site.url, token: 'tok' },
+        {
+            print: async (job, cfg) => {
+                prints += 1;
+                return bridge.printJob(job, cfg);
+            },
+        }
+    );
+
+    site.server.close();
+    printer.close();
+
+    assert.strictEqual(printed, true, 'la stampa e\' riuscita');
+    assert.strictEqual(prints, 1, 'printJob invocato una volta sola');
+    assert.strictEqual(connections, 1, 'una sola connessione al registratore');
+    assert.strictEqual(site.acks.length, 2, 'la conferma e\' stata ritentata dopo il 500');
+    assert.ok(site.acks.every((ack) => 'printed' === ack.status), 'solo conferme di stampa');
+    assert.ok(!site.acks.some((ack) => 'failed' === ack.status), 'nessun failed dopo una stampa riuscita');
+});
+
+test('ack irraggiungibile ogni volta: nessun failed e nessuna seconda stampa', async () => {
+    let connections = 0;
+    const printer = net.createServer((socket) => {
+        connections += 1;
+        socket.on('data', () => socket.end(Buffer.from([0x03])));
+        socket.on('error', () => {});
+    });
+    await new Promise((resolve) => printer.listen(0, '127.0.0.1', resolve));
+    const printerPort = printer.address().port;
+
+    // Il server riceve la richiesta ma chiude il socket senza risposta:
+    // lato ponte e' un errore di rete, non un ack riuscito.
+    const site = await ackServer((count, req, res) => {
+        res.socket.destroy();
+    });
+
+    let prints = 0;
+    const printed = await bridge.handleJob(
+        fiscalJob(62, printerPort),
+        { url: site.url, token: 'tok' },
+        {
+            print: async (job, cfg) => {
+                prints += 1;
+                return bridge.printJob(job, cfg);
+            },
+        }
+    );
+
+    site.server.close();
+    printer.close();
+
+    assert.strictEqual(printed, true, 'la stampa e\' riuscita');
+    assert.strictEqual(prints, 1, 'printJob invocato una volta sola');
+    assert.strictEqual(connections, 1, 'una sola connessione al registratore');
+    assert.strictEqual(site.acks.length, 3, 'tre tentativi di conferma');
+    assert.ok(site.acks.every((ack) => 'printed' === ack.status), 'solo conferme di stampa');
+    assert.ok(!site.acks.some((ack) => 'failed' === ack.status), 'nessun failed dopo una stampa riuscita');
+});
+
+test('connessione rifiutata: ack failed senza ambiguita', async () => {
+    const probe = await fakePrinter(() => {});
+    const printerPort = probe.port;
+    await new Promise((resolve) => probe.server.close(resolve));
+
+    const site = await ackServer((count, req, res) => {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end('{"ok":true}');
+    });
+
+    const printed = await bridge.handleJob(fiscalJob(63, printerPort), { url: site.url, token: 'tok' });
+
+    site.server.close();
+
+    assert.strictEqual(printed, false, 'la stampa non e\' riuscita');
+    assert.strictEqual(site.acks.length, 1, 'un solo ack');
+    assert.strictEqual(site.acks[0].status, 'failed');
+    assert.ok(!site.acks[0].ambiguous, 'nessun byte scritto: esito netto, non ambiguo');
+});
+
+test('timeout dopo la scrittura: ack failed con ambiguous 1', async () => {
+    const chunks = [];
+    const printer = await fakePrinter((socket, chunk) => {
+        chunks.push(chunk);
+        // Riceve ma non risponde e non chiude: il ponte arriva al timeout.
+    });
+    const printerPort = printer.port;
+
+    const site = await ackServer((count, req, res) => {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end('{"ok":true}');
+    });
+
+    const printed = await bridge.handleJob(
+        {
+            id: 64,
+            type: 'fiscal',
+            printer_id: 4,
+            kind: 'lan',
+            host: '127.0.0.1',
+            port: printerPort,
+            payload: fiscalPayload({ protocol: 'protocol17', timeout_ms: 1000, text: 'LENTO' }),
+            attempt: 1,
+        },
+        { url: site.url, token: 'tok' }
+    );
+
+    site.server.close();
+    printer.server.close();
+
+    assert.ok(Buffer.concat(chunks).length > 0, 'il documento era stato scritto');
+    assert.strictEqual(printed, false, 'la stampa non e\' riuscita');
+    assert.strictEqual(site.acks.length, 1, 'un solo ack');
+    assert.strictEqual(site.acks[0].status, 'failed');
+    assert.strictEqual(site.acks[0].ambiguous, 1, 'dopo la scrittura l\'esito e\' ambiguo');
+});

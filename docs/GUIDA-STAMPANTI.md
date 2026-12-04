@@ -3,6 +3,11 @@
 Guida pratica per far uscire le comande su una stampante termica.
 Scritta per chi gestisce il locale: **niente comandi da digitare**.
 
+> **Documenti fiscali?** Questa guida parla di comande. Per la parte fiscale (documento
+> commerciale, file dei corrispettivi, chi carica il file) c'è l'altra guida:
+> [`GUIDA-FISCALITA.md`](GUIDA-FISCALITA.md). Oggi il canale fiscale diretto verso il
+> registratore è **sperimentale e spento**: il percorso normale è il file XML.
+
 ---
 
 ## Prima di tutto: quale stampante avete?

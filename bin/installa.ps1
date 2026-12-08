@@ -19,12 +19,16 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 
-$VERSIONE = '1.2.0'
+$VERSIONE = '1.3.1'
 $SOURCE   = Split-Path -Parent $PSScriptRoot
 $TARGET   = Join-Path $env:LOCALAPPDATA 'QOPrintBridge'
 $NODE_DIR = Join-Path $TARGET 'node'
 $NODE_EXE = Join-Path $NODE_DIR 'node.exe'
 $LOG      = Join-Path $TARGET 'bridge.log'
+
+# Pacchetto "Node esterno": nessun node.exe incluso. Usa il Node installato
+# dall'utente e, se manca, manda al sito ufficiale invece di scaricarlo qui.
+$NODE_ESTERNO = Test-Path -LiteralPath (Join-Path $SOURCE 'NODE-ESTERNO.txt')
 
 function Mostra($testo, $titolo = 'Quick Order - Stampanti', $icona = 'Information') {
     [System.Windows.Forms.MessageBox]::Show(
@@ -272,8 +276,17 @@ try {
         }
     }
 
-    # 2. Node: incluso nel ponte, altrimenti scaricato in automatico
+    # 2. Node: incluso nel ponte, gia' installato sul PC, oppure scaricato.
     $node = TrovaNode
+    if (-not $node -and $NODE_ESTERNO) {
+        Mostra ("Questo pacchetto usa il Node.js gia' installato sul PC, ma non l'ho trovato (serve la versione 18 o successiva).`n`n" +
+                "1. Si aprira' il sito ufficiale Node.js.`n" +
+                "2. Scarica la versione LTS per Windows e installala (Avanti, Avanti, Fine).`n" +
+                "3. Torna qui e fai di nuovo doppio click su installa-windows.bat.`n`n" +
+                "In alternativa puoi usare il pacchetto Windows con Node incluso.") 'Quick Order - Node.js necessario' 'Warning'
+        Start-Process 'https://nodejs.org/it/download'
+        exit 1
+    }
     if (-not $node) {
         $node = ScaricaNodePortable
     }
@@ -323,7 +336,9 @@ try {
 }
 catch {
     Mostra ("Si e' verificato un problema durante l'installazione.`n`n" + $_.Exception.Message +
-            "`n`nSe il problema si ripete, controlla la connessione a internet`n" +
+            "`n`nSe Windows ha mostrato 'Windows ha protetto il PC', premi`n" +
+            "'Ulteriori informazioni' e poi 'Esegui comunque'.`n`n" +
+            "Se il problema si ripete, controlla la connessione a internet`n" +
             "e riprova.") 'Quick Order - Errore' 'Error'
     exit 1
 }

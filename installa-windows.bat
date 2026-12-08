@@ -17,6 +17,10 @@ if not exist "%PS1%" (
     exit /b 1
 )
 
+REM Sblocca i file estratti dallo ZIP: toglie il "Mark of the Web" che fa
+REM comparire gli avvisi di Windows. Non richiede permessi da amministratore.
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-ChildItem -LiteralPath '%~dp0' -Recurse -File | Unblock-File -ErrorAction SilentlyContinue" >nul 2>&1
+
 powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%PS1%"
 
 REM Se qualcosa e' andato storto senza mostrare finestre, lo dico qui.

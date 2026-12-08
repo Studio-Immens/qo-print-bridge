@@ -9,8 +9,20 @@ Gestionale (WordPress)  <--HTTPS-->  questo ponte  --USB o LAN-->  stampante ter
 ## Cosa deve fare il cliente
 
 **Windows:** scompattare lo ZIP e fare doppio click su `installa-windows.bat`.
-Nient'altro. **Node.js è incluso nel pacchetto**: non va installato, non servono
-permessi da amministratore, non si apre il prompt dei comandi.
+Nient'altro. Non servono permessi da amministratore e non si apre il prompt dei comandi.
+
+Ci sono due pacchetti:
+
+- `qo-print-bridge-windows.zip` — **Node.js incluso**, non va installato nulla.
+- `qo-print-bridge-windows-node.zip` — **usa il Node.js già installato** sul PC
+  (versione 18 o successiva). Se manca, l'installer apre il sito ufficiale
+  [nodejs.org/it/download](https://nodejs.org/it/download): scarica la versione
+  LTS, installala e riprova.
+
+Se Windows o il browser mostrano un avviso ("Windows ha protetto il PC",
+file "non comune"), apri `ISTRUZIONI-WINDOWS.txt` incluso nello ZIP:
+**Ulteriori informazioni → Esegui comunque**. Non è un virus: il pacchetto
+contiene solo script e, nella versione completa, il Node.js ufficiale.
 
 **Linux / Raspberry:** `bash installa-linux.sh`. Se Node manca, lo installa.
 

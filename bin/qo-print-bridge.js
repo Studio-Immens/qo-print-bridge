@@ -32,7 +32,7 @@ const https = require('node:https');
 const net = require('node:net');
 const { URL } = require('node:url');
 
-const VERSION = '1.3.0';
+const VERSION = '1.3.1';
 const CONFIG_FILE = path.join(os.homedir(), '.qo-print-bridge.json');
 const DEFAULT_INTERVAL = 2500;
 const MAX_INTERVAL = 30000;

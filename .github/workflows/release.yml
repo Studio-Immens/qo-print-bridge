@@ -41,7 +41,7 @@ jobs:
           PKG="$GITHUB_WORKSPACE/dist/win/qo-print-bridge"
 
           mkdir -p "$PKG"
-          cp -r bin package.json README.md LICENSE installa-windows.bat docs "$PKG/"
+          cp -r bin package.json README.md LICENSE installa-windows.bat ISTRUZIONI-WINDOWS.txt docs "$PKG/"
 
           # Versione LTS corrente, presa dall'indice ufficiale (non da un
           # major fisso: latest-v20.x non esiste piu').
@@ -58,6 +58,21 @@ jobs:
 
           ( cd "$GITHUB_WORKSPACE/dist/win" && zip -rq "$GITHUB_WORKSPACE/dist/qo-print-bridge-windows.zip" qo-print-bridge )
           echo "Zip Windows: $(du -h "$GITHUB_WORKSPACE/dist/qo-print-bridge-windows.zip" | cut -f1)"
+
+      # Variante leggera: nessun node.exe incluso. Usa il Node.js installato
+      # dal cliente (nodejs.org). Contiene NODE-ESTERNO.txt che dice
+      # all'installer di non scaricare Node da solo.
+      - name: Pacchetto Windows (Node gia' installato)
+        run: |
+          set -euo pipefail
+          PKG="$GITHUB_WORKSPACE/dist/win-node/qo-print-bridge"
+
+          mkdir -p "$PKG"
+          cp -r bin package.json README.md LICENSE installa-windows.bat ISTRUZIONI-WINDOWS.txt docs "$PKG/"
+          echo "Questo pacchetto usa il Node.js installato sul PC (versione 18 o successiva)." > "$PKG/NODE-ESTERNO.txt"
+
+          ( cd "$GITHUB_WORKSPACE/dist/win-node" && zip -rq "$GITHUB_WORKSPACE/dist/qo-print-bridge-windows-node.zip" qo-print-bridge )
+          echo "Zip Windows senza Node: $(du -h "$GITHUB_WORKSPACE/dist/qo-print-bridge-windows-node.zip" | cut -f1)"
 
       - name: Pacchetto Linux
         run: |
@@ -80,14 +95,25 @@ jobs:
           body: |
             ## Installazione
 
-            **Windows** — scompatta lo ZIP, doppio click su `installa-windows.bat`.
-            Node.js è già incluso: non serve installare nulla.
+            **Windows — Node incluso** (`qo-print-bridge-windows.zip`)
+            Scompatta lo ZIP e fai doppio click su `installa-windows.bat`.
+            Non serve installare nulla.
+
+            **Windows — Node gia' installato** (`qo-print-bridge-windows-node.zip`)
+            Pacchetto leggero per chi ha gia' Node.js 18+.
+            Se manca: https://nodejs.org/it/download (versione LTS), poi
+            doppio click su `installa-windows.bat`.
+
+            Se Windows o il browser bloccano il download, leggi
+            `ISTRUZIONI-WINDOWS.txt` incluso nello ZIP:
+            "Ulteriori informazioni" -> "Esegui comunque".
 
             **Linux / Raspberry** — estrai l'archivio ed esegui `bash installa-linux.sh`.
 
             La guida completa è in `docs/GUIDA-STAMPANTI.md`.
           files: |
             ${{ github.workspace }}/dist/qo-print-bridge-windows.zip
+            ${{ github.workspace }}/dist/qo-print-bridge-windows-node.zip
             ${{ github.workspace }}/dist/qo-print-bridge-linux.tar.gz
           fail_on_unmatched_files: true
           generate_release_notes: true

@@ -64,8 +64,10 @@ Il browser di un sito web **non può** parlare con una porta USB: serve un
 piccolo programma sul PC, il **ponte**. Gira in background e inoltra le comande
 alla stampante.
 
-> **Cosa serve al cliente:** solo il PC acceso. **Non** deve installare Node,
-> non deve aprire il prompt dei comandi, non servono permessi da amministratore.
+> **Cosa serve al cliente:** solo il PC acceso. **Non** deve aprire il prompt
+> dei comandi e non servono permessi da amministratore. Il pacchetto normale
+> include Node.js; chi preferisce può usare la variante che sfrutta il Node.js
+> già installato sul PC.
 
 ### 1. Collegate la stampante e accendetela
 
@@ -83,6 +85,27 @@ Nel gestionale: **Gestione → Stampanti → Ponti di stampa → Windows**.
 
 Oppure direttamente: [release del ponte](https://github.com/Studio-Immens/qo-print-bridge/releases/latest)
 
+Ci sono due pacchetti Windows:
+
+- **`qo-print-bridge-windows.zip`** → Node.js già incluso, non serve installare nulla.
+- **`qo-print-bridge-windows-node.zip`** → usa il Node.js già presente sul PC.
+  Se manca, l'installer apre [nodejs.org/it/download](https://nodejs.org/it/download):
+  scaricate la versione **LTS**, installatela con Avanti/Avanti/Fine e riprovate.
+
+### Se Windows blocca il download o l'installazione
+
+Windows può mostrare **“Windows ha protetto il PC”** o il browser può dire che
+il file “non è comune”. Non significa che ci sia un virus: è un pacchetto nuovo
+scaricato da internet.
+
+1. Nel browser scegliete **Mantieni / Conserva**.
+2. Se l'avviso compare al doppio click: **Ulteriori informazioni → Esegui comunque**.
+3. Se lo ZIP resta bloccato: tasto destro sullo ZIP → **Proprietà** → spuntate
+   **Sblocca** → OK, poi scompattate di nuovo.
+
+Le stesse istruzioni sono nel file **`ISTRUZIONI-WINDOWS.txt`** dentro lo ZIP.
+La versione senza Node contiene solo script e non ha eseguibili da sbloccare.
+
 ### 3. Scompattate lo ZIP dove volete
 
 Va bene anche sul Desktop. Dentro trovate:
@@ -90,8 +113,9 @@ Va bene anche sul Desktop. Dentro trovate:
 ```
 qo-print-bridge/
   installa-windows.bat        ← questo
+  ISTRUZIONI-WINDOWS.txt
   bin/
-  node/                       ← il programma che serve (già incluso)
+  node/                       ← solo nel pacchetto con Node incluso
   docs/
 ```
 
@@ -99,7 +123,8 @@ qo-print-bridge/
 
 Compare una finestra "Quick Order - Installazione". Fa tutto da sola:
 
-- prepara il programma di stampa (se manca, lo scarica: **nessun Node da installare**)
+- prepara il programma di stampa (nella versione completa lo scarica se manca;
+  nella versione “node” usa il Node.js già installato)
 - copia i file
 - **vi chiede l'indirizzo del sito** → `https://natillabistrot.it`
 - **vi chiede il codice** (vedi punto 5)
@@ -217,6 +242,9 @@ a mano da **Ordini Reparti**, con il pulsante **Stampa comanda**.
 | Non esce niente su USB Windows | nome stampante errato | **Quick Order - Verifica stampanti** vi elenca i nomi esatti |
 | Il codice è "non valido" | scaduto (15 min) o già usato | generatene un altro e rifate l'installazione |
 | "Questa stampante non accetta dati RAW" | non è una ESC/POS | servono stampanti termiche, non ufficio o PDF |
+| Windows dice "Windows ha protetto il PC" | file scaricato da internet | **Ulteriori informazioni → Esegui comunque** |
+| Il browser blocca lo ZIP | reputazione del file nuova | scegliete **Mantieni**; se serve, Proprietà → **Sblocca** |
+| "Node.js non trovato" (pacchetto `-node`) | Node non installato | installate la LTS da nodejs.org e riprovate |
 
 ---
 
@@ -226,7 +254,9 @@ a mano da **Ordini Reparti**, con il pulsante **Stampa comanda**.
 Solo per le stampanti USB. Con una termica di rete no.
 
 **Devo installare qualcosa?**
-No. Lo ZIP contiene già tutto, Node compreso.
+Con `qo-print-bridge-windows.zip` no: contiene già tutto, Node compreso.
+Con `qo-print-bridge-windows-node.zip` serve Node.js 18+ (una volta sola,
+dal sito ufficiale nodejs.org).
 
 **Servono permessi da amministratore?**
 No.

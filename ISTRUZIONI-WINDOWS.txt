@@ -1,0 +1,70 @@
+QUICK ORDER - PONTE DI STAMPA PER WINDOWS
+=========================================
+
+CONTENUTO DEL PACCHETTO
+-----------------------
+Questo pacchetto contiene:
+- installa-windows.bat   -> fai doppio click qui
+- bin\                   -> programma e finestre di installazione
+- ISTRUZIONI-WINDOWS.txt -> questo file
+
+Non serve essere amministratore del PC.
+
+
+SE WINDOWS O IL BROWSER BLOCCANO IL DOWNLOAD
+--------------------------------------------
+Windows puo' mostrare "Windows ha protetto il PC" oppure il browser puo'
+dire che il file "non e' comune".
+
+1) Se il blocco compare nel BROWSER:
+   - Chrome/Edge: sulla voce del download scegli "Mantieni" / "Conserva".
+   - Se il file viene eliminato, riapri il download e scegli "Mantieni".
+
+2) Se il blocco compare quando fai doppio click:
+   - Premi "Ulteriori informazioni" (o "Maggiori informazioni").
+   - Poi premi "Esegui comunque".
+
+3) Se lo ZIP e' ancora bloccato:
+   - Tasto destro sullo ZIP -> Proprieta'.
+   - In fondo spunta "Sblocca" -> OK.
+   - Poi scompatta di nuovo lo ZIP.
+
+4) In alternativa apri PowerShell e scrivi:
+   Get-ChildItem "$env:USERPROFILE\Downloads\qo-print-bridge*" -Recurse | Unblock-File
+
+
+DUE VERSIONI DISPONIBILI
+------------------------
+A) qo-print-bridge-windows.zip
+   Contiene Node.js: non devi installare nulla.
+
+B) qo-print-bridge-windows-node.zip
+   Usa il Node.js gia' installato sul PC.
+   Se non ce l'hai:
+   - vai su https://nodejs.org/it/download
+   - scarica la versione LTS per Windows
+   - installala con Avanti / Avanti / Fine
+   - poi torna qui e fai doppio click su installa-windows.bat
+
+
+INSTALLAZIONE
+-------------
+1. Scompatta lo ZIP in una cartella (va bene anche il Desktop).
+2. Doppio click su installa-windows.bat.
+3. Inserisci l'indirizzo del gestionale (es. https://natillabistrot.it).
+4. Nel gestionale apri:
+   Gestione -> Stampanti -> Ponti di stampa -> Aggiungi ponte
+5. Copia il codice di 8 lettere e incollalo nella finestra.
+6. Fine: il ponte si avvia da solo a ogni accensione del PC.
+
+Sul Desktop compaiono:
+- "Quick Order - Stampa"              (riavvia il ponte)
+- "Quick Order - Verifica stampanti"  (controllo guidato)
+
+
+NOTA SULLA FIRMA
+----------------
+Il pacchetto non contiene programmi compilati da Studio Immens: usa Node.js
+(nel primo pacchetto e' incluso, nel secondo lo installi dal sito ufficiale).
+Gli avvisi di Windows dipendono dal fatto che il file e' stato scaricato da
+internet e non ha ancora "fama". Non indicano un virus.
